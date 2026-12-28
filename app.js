@@ -58,10 +58,10 @@ function charts(sets){
  for(const [kind,pts] of sets)for(const p of pts)if(G.maps[p[0]])push(by,p[0],[kind,p]);
  const order=Object.entries(by).sort((a,b)=>b[1].length-a[1].length);
  return order.slice(0,3).map(([m,pts])=>{
-  let g='';for(let i=1;i<10;i++){g+=`<path d="M${i*15} 0V100M0 ${i*10}H150" stroke="#46354d" stroke-width="${i===5?.5:.25}"/>`;if(i%2===0)g+=`<text x="${i*15+1}" y="4.5">${i*10}</text><text x="1" y="${i*10-1}">${i*10}</text>`}
+  let g='';for(let i=1;i<10;i++){g+=`<path d="M${i*15} 0V100M0 ${i*10}H150" stroke="#76584a" stroke-width="${i===5?.5:.25}"/>`;if(i%2===0)g+=`<text x="${i*15+1}" y="4.5">${i*10}</text><text x="1" y="${i*10-1}">${i*10}</text>`}
   const kinds=[...new Set(pts.map(p=>p[0]))],rank={step:0,spot:1,turn:2,start:3};
   pts.sort((a,b)=>rank[a[0]]-rank[b[0]]);
-  const dots=pts.map(([k,p])=>`<circle cx="${p[1]*.015}" cy="${p[2]*.01}" r="${k==='step'||k==='spot'&&pts.length>6?1.5:2.4}" fill="${COLORS[k][0]}" stroke="#17101b" stroke-width=".6"><title>${COLORS[k][1]}: ${(p[1]/100).toFixed(1)}, ${(p[2]/100).toFixed(1)}</title></circle>`).join('');
+  const dots=pts.map(([k,p])=>`<circle cx="${p[1]*.015}" cy="${p[2]*.01}" r="${k==='step'||k==='spot'&&pts.length>6?1.5:2.4}" fill="${COLORS[k][0]}" stroke="#150d0c" stroke-width=".6"><title>${COLORS[k][1]}: ${(p[1]/100).toFixed(1)}, ${(p[2]/100).toFixed(1)}</title></circle>`).join('');
   const label=kinds.map(k=>COLORS[k][1]+' at '+pts.filter(p=>p[0]===k).slice(0,3).map(([,p])=>(p[1]/100).toFixed(1)+', '+(p[2]/100).toFixed(1)).join('; ')).join('. ');
   return `<figure class="map"><figcaption>${link('zone',m,zone(m))}<span class="soft">coordinates, 0 to 100</span></figcaption><svg viewBox="0 0 150 100" role="img" aria-label="${esc(zone(m)+'. '+label)}">${g}${dots}</svg><div class="key">${kinds.map(k=>`<span><i style="background:${COLORS[k][0]}"></i>${COLORS[k][1]}</span>`).join('')}</div></figure>`;
  }).join('')+(order.length>3?`<p class="soft">Also in ${order.slice(3).map(([m])=>esc(zone(m))).join(', ')}.</p>`:'');
@@ -106,18 +106,51 @@ function wire(input,box){
  document.addEventListener('click',e=>{if(!input.parentElement.contains(e.target))close()});
 }
 
+/* ---- pictures ---- */
+const glyph=n=>`<span class="gl" style="--x:${n%4};--y:${n>>2}" aria-hidden="true"></span>`;
+const SECTION={quests:13,items:7,npc:6,zones:14,addon:0,about:10,search:1};
+const ART={
+ fire:['#b5411d','#3d0f0c','M12 1c1 4 7 7 7 13a7 7 0 0 1-14 0c0-3 2-5 2-8 2 1 3 3 3 4 2-2 3-5 2-9zm0 12c-2 2-3 3-3 5a3 3 0 0 0 6 0c0-2-1-3-3-5z'],
+ bone:['#5d5a86','#1b1730','M12 2a9 9 0 0 0-9 9c0 3 1 5 3 6v5h3v-3h2v3h2v-3h2v3h3v-5c2-1 3-3 3-6a9 9 0 0 0-9-9zM8.500 9a2.500 2.500 0 1 1 0 5 2.500 2.500 0 0 1 0-5zm7 0a2.500 2.500 0 1 1 0 5 2.500 2.500 0 0 1 0-5z'],
+ leaf:['#3f7a35','#12301a','M21 2C9 2 3 8 3 15c0 1 .3 3 1 4l-2 2 1.500 1.500L6 20c9 2 15-5 15-18zM7 18c2-5 6-8 10-11-4 5-6 8-10 11z'],
+ water:['#1f7f8f','#0c2b40','M1 9c4-5 7-5 11-1s7 3 11-1v4c-5 5-8 5-12 1s-6-3-10 1zM1 17c4-5 7-5 11-1s7 3 11-1v4c-5 5-8 5-12 1s-6-3-10 1z'],
+ sand:['#b98a2e','#4f2f10','M12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10zM11 0h2v5h-2zM11 19h2v5h-2zM0 11h5v2H0zM19 11h5v2h-5zM3 4.500 4.500 3 8 6.500 6.500 8zM16 17.500 17.500 16l3.500 3.500-1.500 1.500zM3 19.500 6.500 16 8 17.500 4.500 21zM16 6.500 19.500 3 21 4.500 17.500 8z'],
+ rock:['#7a5a42','#2a1a14','M0 21 8 7l4 6 4-7 8 15zM8 11l-2 4 2-1 2 1zM16 10l-2 4 2-1 2 1z'],
+ keep:['#6c3a4c','#241019','M5 22V11L3 9V3h3v2h3V3h2v2h2V3h2v2h3V3h3v6l-2 2v11h-5v-5a2 2 0 0 0-4 0v5z'],
+ arcane:['#7a4bb0','#25123f','M12 0l3 9 9 3-9 3-3 9-3-9-9-3 9-3zM4 2l1 3 3 1-3 1-1 3-1-3-3-1 3-1zM20 14l1 3 3 1-3 1-1 3-1-3-3-1 3-1z']};
+const MOOD={fire:[389,409,249,469,230,229],bone:[289,329,533,129,2999],leaf:[43,349,2981,309,3052],water:[48,2970,36,2994],sand:[209,509,531],rock:[70,90,2998,47,2974,3039,3065],arcane:[429,2959,109,3001]};
+const moodOf={};for(const m in MOOD)for(const d of MOOD[m])moodOf[d]=m;
+const art=d=>ART[moodOf[d]||'keep'];
+const symbol=a=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="${a[2]}"/></svg>`;
+const tile=([i,d])=>{
+ const a=art(i),n=d[2].map(b=>b[0]).filter(Boolean);
+ return `<li><a class="tile" href="#/dungeon/${i}" style="--a:${a[0]};--b:${a[1]}">${symbol(a)}<b>${esc(d[0])}</b><span>${n.slice(0,2).map(esc).join(', ')}${n.length>2?` and ${n.length-2} more`:''}</span></a></li>`;
+};
+const tiles=a=>`<ul class="tiles">${a.map(tile).join('')}</ul>`;
+// The best rare or epic from each boss with enough looted bodies to trust the chance.
+const FINDS=[];
+{const used={};
+ for(const i of Object.keys(G.items).filter(i=>G.items[i][1]>=3&&droppedBy[i]).sort((a,b)=>G.items[b][2]-G.items[a][2])){
+  const s=droppedBy[i].filter(([n,,k])=>k>=RATE&&bossOf[n]).sort((a,b)=>b[1]/b[2]-a[1]/a[2])[0];
+  if(s&&!used[s[0]]){used[s[0]]=1;FINDS.push([i,...s])}
+ }}
+
 /* ---- pages ---- */
 const P={};
 const list=a=>`<ul class="cols">${a.map(([l,n])=>`<li>${l}<span class="soft">${n}</span></li>`).join('')}</ul>`;
-const dungeonRow=([i,d])=>[link('dungeon',i,d[0]),count(d[2].length,'boss','bosses')];
 const byName=(a,b)=>a[1][0].localeCompare(b[1][0]);
 P['']=()=>{
  const d=Object.entries(G.dungeons).sort(byName);
  const z=Object.entries(G.maps).filter(([m])=>zoneQuests[m]).sort((a,b)=>zoneQuests[b[0]].length-zoneQuests[a[0]].length).slice(0,16).sort(byName);
- return ['',`<section class="hero"><div><h1>Where does it drop? Who takes the quest?</h1><p class="soft">Look up ${num(Object.keys(G.quests).length)} quests, ${num(Object.keys(G.items).length)} items and ${d.length} dungeons and raids in WoW Forever, from what players have recorded in the game.</p><div class="find"><input id="big" type="search" placeholder="Try “Shadowfang Keep” or “Linen Cloth”" aria-label="Search quests, items, creatures, dungeons and zones" autocomplete="off" spellcheck="false"><div class="hits" id="bighits" hidden></div></div></div><img src="img/gildcrest.png" alt="Gildcrest crest: a gold G over an anvil"></section>
- <h2>Dungeons and raids</h2>${list(d.map(dungeonRow))}
+ const band=LEVELS.map(l=>[l,Object.values(G.quests).filter(e=>inside(e.l||0,l)).length]),top=Math.max(...band.map(b=>b[1]));
+ const door=(to,n,t,x)=>`<a href="#/${to}">${glyph(n)}<b>${t}</b><span>${x}</span></a>`;
+ return ['',`<div class="home"><section class="hero full"><img class="pennant l" src="img/pennant.webp" alt="" width="110" height="440"><img class="pennant r" src="img/pennant.webp" alt="" width="110" height="440"><div class="words"><h1>Where does it drop? Who takes the quest?</h1><p>Quests, items and dungeons in WoW Forever, from what players have recorded in the game.</p><div class="find"><input id="big" type="search" placeholder="Try “Shadowfang Keep” or “Linen Cloth”" aria-label="Search quests, items, creatures, dungeons and zones" autocomplete="off" spellcheck="false"><div class="hits" id="bighits" hidden></div></div></div><img class="ring" src="img/ring.webp" width="620" height="588" alt="Gildcrest crest, a gold G over an anvil, inside a riveted gold ring with a coin pouch and a treasure chest"></section>
+ <div class="doors">${door('quests',13,'Quests',num(Object.keys(G.quests).length)+' recorded')}${door('items',7,'Items',num(Object.keys(G.items).length)+' recorded')}${door('dungeons',6,'Dungeons',d.length+' with raids')}${door('zones',14,'Zones',Object.keys(G.maps).length+' to explore')}</div>
+ <h2>Dungeons and raids</h2><p class="soft">Every boss, and the loot players have recorded from it.</p>${tiles(d)}
+ <h2>Quests for your level</h2><p class="soft">Pick your level range to see them all.</p><div class="levels">${band.map(([l,n])=>`<a href="#/quests/${l}">${num(n)} quests<i style="height:${Math.round(24+n/top*110)}px"></i><b>${l.replace('-',' to ')}</b></a>`).join('')}</div>
+ ${FINDS.length?`<h2>Rare boss drops</h2><p class="soft">Real chances, from bodies players have looted.</p>${table(['Item','Boss','Where','Chance'],FINDS.slice(0,8).map(([i,n,c,k])=>()=>[item(i),npc(n),link('dungeon',bossOf[n][0],G.dungeons[bossOf[n][0]][0]),chance(c,k)]))}`:''}
  <h2>Quests by zone</h2>${list(z.map(([m,e])=>[link('zone',m,e[0]),count(zoneQuests[m].length,'quest')]))}<p><a href="#/zones">All zones</a></p>
- <h2>All of this inside the game</h2><p>Gildcrest is a WoW Forever addon that puts quest pins, drop rates and dungeon maps right on your screen. <a href="#/addon">See what it does</a></p>`,
+ <section class="addon full"><h2>All of this inside the game</h2><p>Gildcrest is a WoW Forever addon that puts quest pins, drop rates and dungeon maps right on your screen.</p><a class="cta" href="#/addon">See what it does</a></section></div>`,
  ()=>wire(document.getElementById('big'),document.getElementById('bighits'))];
 };
 const opt=(v,t,cur)=>`<option value="${esc(v)}"${String(v)===String(cur)?' selected':''}>${esc(t)}</option>`;
@@ -135,9 +168,9 @@ const inside=(l,r)=>{if(!r)return true;const [a,b]=r.split('-');return l>=a&&l<=
 const questRow=q=>()=>{const e=G.quests[q];return[quest(q),{n:e.l||''},{n:e.m||''},e.z?link('zone',e.z,zone(e.z)):'<span class="soft">not recorded</span>']};
 const QHEAD=['Quest','>Level','>Needs level','Zone'];
 const byLevel=(a,b)=>(G.quests[a].l||99)-(G.quests[b].l||99)||G.quests[a].n.localeCompare(G.quests[b].n);
-P.quests=()=>browser('quest','Quests','Where each quest starts, what it asks for and where to turn it in.',
+P.quests=l=>{if(LEVELS.includes(l))browser.keep.quest={l};return browser('quest','Quests','Where each quest starts, what it asks for and where to turn it in.',
  k=>`<label class="wide">Name<input name="t" type="search" value="${esc(k.t)}"></label>${level('l',k.l)}<label>Zone<select name="z">${opt('','Any',k.z)}${Object.entries(G.maps).filter(([m])=>zoneQuests[m]).sort(byName).map(([m,e])=>opt(m,e[0],k.z)).join('')}</select></label>`,
- k=>({head:QHEAD,rows:Object.keys(G.quests).filter(q=>{const e=G.quests[q];return(!k.t||plain(e.n).includes(plain(k.t).trim()))&&inside(e.l,k.l)&&(!k.z||e.z==k.z)}).sort(byLevel).map(questRow)}));
+ k=>({head:QHEAD,rows:Object.keys(G.quests).filter(q=>{const e=G.quests[q];return(!k.t||plain(e.n).includes(plain(k.t).trim()))&&inside(e.l,k.l)&&(!k.z||e.z==k.z)}).sort(byLevel).map(questRow)}));};
 const QUALITY=['Poor','Common','Uncommon','Rare','Epic','Legendary'];
 const from=i=>[droppedBy[i]&&'drops',G.questdrops[i]&&'quest drop',soldBy[i]&&'sold'].filter(Boolean).join(', ');
 const itemRow=i=>()=>{const e=G.items[i];return[item(i),{n:e[2]||''},{n:e[3]||''},esc([e[4],e[5]].filter((x,n,a)=>x&&a.indexOf(x)===n).join(', ')),`<span class="soft">${from(i)}</span>`]};
@@ -148,7 +181,7 @@ P.items=()=>browser('item','Items','Who drops it, how often, and who sells it.',
  k=>({head:IHEAD,rows:Object.keys(G.items).filter(i=>{const e=G.items[i];return(!k.t||plain(e[0]).includes(plain(k.t).trim()))&&inside(e[3]||0,k.l)&&(!k.s||e[4]===k.s)&&(!k.q||e[1]==k.q)}).sort((a,b)=>!!droppedBy[b]-!!droppedBy[a]||G.items[b][1]-G.items[a][1]||G.items[b][2]-G.items[a][2]||G.items[a][0].localeCompare(G.items[b][0])).map(itemRow)}));
 P.dungeons=()=>{
  const all=Object.entries(G.dungeons).sort(byName);
- return['Dungeons',`<h1>Dungeons and raids</h1><p class="soft">Bosses in order, with the loot players have recorded from each one.</p><h2>Dungeons</h2>${list(all.filter(d=>!d[1][1]).map(dungeonRow))}<h2>Raids</h2>${list(all.filter(d=>d[1][1]).map(dungeonRow))}`];
+ return['Dungeons',`<h1>Dungeons and raids</h1><p class="soft">Bosses in order, with the loot players have recorded from each one.</p><h2>Dungeons</h2>${tiles(all.filter(d=>!d[1][1]))}<h2>Raids</h2>${tiles(all.filter(d=>d[1][1]))}`];
 };
 P.zones=()=>{
  const by={};for(const e of Object.entries(G.maps))push(by,e[1][1],e);
@@ -233,7 +266,7 @@ P.addon=()=>{
  for(const l of G.meta.notes){if(!l)continue;if(l.startsWith('- ')){if(!open){notes+='<ul class="steps">';open=true}notes+=`<li>${esc(l.slice(2))}</li>`}else{shut();notes+=`<h3>${esc(l)}</h3>`}}shut();
  const F=[['Questing','Map and minimap pins for your quests, a Duty List with drop rates and turn-ins, and an arrow to your next step.'],['Dungeons and groups','Inside maps with floors, bosses that tick off as they fall, and a group finder that reads chat.'],['Combat','A one-button rotation with a priority list for every spec, a damage meter, a threat meter on nameplates, and tools for all nine classes.'],['Gear and gold','Green arrows on better gear, a Gear Finder, an Auction Center with price history, and vendor restocking.'],['Professions','Leveling guides ranked by cost per skill point.'],['The interface itself','Matching unit frames, action bars, bags, chat, character sheet and shop windows.']];
  return['The addon',`<h1>Gildcrest UI</h1><p>A complete interface for WoW Forever that needs no other addons. The newest version is ${esc(G.meta.version)}.</p><p><a class="cta" href="https://www.curseforge.com/wow/addons/gildcrest-ui" rel="noopener">Get it on CurseForge</a></p>
- ${F.map(([a,b])=>`<h3>${a}</h3><p>${b}</p>`).join('')}
+ <div class="perks">${F.map(([a,b])=>`<section class="card"><h3>${a}</h3><p>${b}</p></section>`).join('')}</div>
  <h2>Getting started</h2><ol class="steps"><li>Install Gildcrest UI and restart the game.</li><li>Type <code>/gc</code> or click the Gildcrest button on the minimap.</li><li>Type <code>/gc help</code> for every command.</li></ol>
  <h2>What’s new in ${esc(G.meta.version)}</h2>${notes}`];
 };
@@ -260,6 +293,11 @@ function show(){
  const r=Object.hasOwn(P,page)&&P[page](arg)||['Not found','<h1>That page isn’t here</h1><p>It may not be recorded yet. <a href="#/">Search from the front page</a></p>'];
  document.title=(r[0]?r[0]+' · ':'')+'Gildcrest';main.innerHTML=r[1];r[2]?.();
  const tab={quest:'quests',item:'items',dungeon:'dungeons',zone:'zones'}[page]||page;
+ if(page){ // the title and its facts sit on a crimson banner with the section's medallion
+  const b=document.createElement('div'),w=document.createElement('div');b.className='banner full';
+  while(main.firstElementChild?.matches('.crumb,h1,p.soft,.facts'))w.append(main.firstElementChild);
+  b.append(w);b.insertAdjacentHTML('beforeend',`<div class="medal">${page==='dungeon'&&G.dungeons[arg]?symbol(art(arg)):glyph(SECTION[tab]??(tab==='dungeons'?6:1))}</div>`);main.prepend(b);
+ }
  for(const a of document.querySelectorAll('nav a'))a.getAttribute('href')==='#/'+tab?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');
  document.getElementById('find').hidden=page==='';scrollTo(0,0);
 }
