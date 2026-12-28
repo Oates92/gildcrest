@@ -18,6 +18,10 @@ for(const [q,e] of Object.entries(G.quests)){
  for(const [k,i] of e.o||[]){if(k===1)push(wantedBy,i,q);else if(k!==3)push(targetOf,i,q)}
  if(e.z)push(zoneQuests,e.z,q);
 }
+// Quest order: what comes right before and right after each quest.
+const before={},after={};
+{const tie=(a,b)=>{if(G.quests[a]&&G.quests[b]&&a!=b){(before[b]??=new Set).add(+a);(after[a]??=new Set).add(+b)}};
+ for(const [q,e] of Object.entries(G.quests)){for(const a of e.p||[])tie(a,q);if(e.x)tie(q,e.x)}}
 for(const [d,[,,b]] of Object.entries(G.dungeons))for(const [name,ids] of b)for(const i of ids)bossOf[i]=[d,name];
 
 /* ---- names and links ---- */
@@ -61,12 +65,29 @@ function charts(sets){
   let g='';for(let i=1;i<10;i++){g+=`<path d="M${i*15} 0V100M0 ${i*10}H150" stroke="#76584a" stroke-width="${i===5?.5:.25}"/>`;if(i%2===0)g+=`<text x="${i*15+1}" y="4.5">${i*10}</text><text x="1" y="${i*10-1}">${i*10}</text>`}
   const kinds=[...new Set(pts.map(p=>p[0]))],rank={step:0,spot:1,turn:2,start:3};
   pts.sort((a,b)=>rank[a[0]]-rank[b[0]]);
-  const dots=pts.map(([k,p])=>`<circle cx="${p[1]*.015}" cy="${p[2]*.01}" r="${k==='step'||k==='spot'&&pts.length>6?1.5:2.4}" fill="${COLORS[k][0]}" stroke="#150d0c" stroke-width=".6"><title>${COLORS[k][1]}: ${(p[1]/100).toFixed(1)}, ${(p[2]/100).toFixed(1)}</title></circle>`).join('');
+  const dots=pts.map(([k,p])=>`<circle cx="${p[1]*.015}" cy="${p[2]*.01}" r="${k==='step'||k==='spot'&&pts.length>6?1.5:k==='turn'?3.4:2.2}" fill="${COLORS[k][0]}" stroke="#150d0c" stroke-width=".6"><title>${COLORS[k][1]}: ${(p[1]/100).toFixed(1)}, ${(p[2]/100).toFixed(1)}</title></circle>`).join('');
   const label=kinds.map(k=>COLORS[k][1]+' at '+pts.filter(p=>p[0]===k).slice(0,3).map(([,p])=>(p[1]/100).toFixed(1)+', '+(p[2]/100).toFixed(1)).join('; ')).join('. ');
   return `<figure class="map"><figcaption>${link('zone',m,zone(m))}<span class="soft">coordinates, 0 to 100</span></figcaption><svg viewBox="0 0 150 100" role="img" aria-label="${esc(zone(m)+'. '+label)}">${g}${dots}</svg><div class="key">${kinds.map(k=>`<span><i style="background:${COLORS[k][0]}"></i>${COLORS[k][1]}</span>`).join('')}</div></figure>`;
  }).join('')+(order.length>3?`<p class="soft">Also in ${order.slice(3).map(([m])=>esc(zone(m))).join(', ')}.</p>`:'');
 }
 const posOf=(k,i)=>(k===2?G.objects[i]?.[1]:G.npcs[i]?.[1])||[];
+
+/* ---- quest lines ---- */
+function layers(q,links){ // [[closest quests],[one step further],...]; a quest sits at its furthest step
+ const depth={},walk=(i,d,path)=>{for(const n of links[i]||[]){if(path.has(n)||n==q||(depth[n]||0)>=d)continue;depth[n]=d;walk(n,d+1,new Set(path).add(n))}};
+ walk(+q,1,new Set([+q]));
+ const out=[];for(const n in depth)push(out,depth[n]-1,n);return out;
+}
+function questLine(q){
+ const b=layers(q,before).reverse(),a=layers(q,after),n=[...b,...a].reduce((s,l)=>s+l.length,0);
+ if(!n)return'';
+ const mark=i=>quest(i)+(G.quests[i].l?` <span class="soft">level ${G.quests[i].l}</span>`:'');
+ const step=l=>{
+  const s=l.slice().sort(byLevel),rest=s.slice(4);
+  return `<li>${s.length>1?`<span class="soft">${s.length} quests at this step</span><br>`:''}${s.slice(0,4).map(mark).join('<br>')}${rest.length?`<details><summary>${rest.length} more</summary>${rest.map(mark).join('<br>')}</details>`:''}</li>`;
+ };
+ return `<h2>Quest line</h2><p class="soft">${count(n+1,'quest')}, in order. You may not need every one: some are only for certain classes, races or factions.</p><ol class="line">${b.map(step).join('')}<li class="here" aria-current="step"><b>${esc(G.quests[q].n)}</b> <span class="soft">this quest</span></li>${a.map(step).join('')}</ol>`;
+}
 
 /* ---- search ---- */
 const INDEX=[];
@@ -108,7 +129,7 @@ function wire(input,box){
 
 /* ---- pictures ---- */
 const glyph=n=>`<span class="gl" style="--x:${n%4};--y:${n>>2}" aria-hidden="true"></span>`;
-const SECTION={quests:13,items:7,npc:6,zones:14,addon:0,about:10,search:1};
+const SECTION={quests:13,items:8,gear:7,npc:6,zones:14,addon:0,about:10,search:1};
 const ART={
  fire:['#b5411d','#3d0f0c','M12 1c1 4 7 7 7 13a7 7 0 0 1-14 0c0-3 2-5 2-8 2 1 3 3 3 4 2-2 3-5 2-9zm0 12c-2 2-3 3-3 5a3 3 0 0 0 6 0c0-2-1-3-3-5z'],
  bone:['#5d5a86','#1b1730','M12 2a9 9 0 0 0-9 9c0 3 1 5 3 6v5h3v-3h2v3h2v-3h2v3h3v-5c2-1 3-3 3-6a9 9 0 0 0-9-9zM8.500 9a2.500 2.500 0 1 1 0 5 2.500 2.500 0 0 1 0-5zm7 0a2.500 2.500 0 1 1 0 5 2.500 2.500 0 0 1 0-5z'],
@@ -145,7 +166,7 @@ P['']=()=>{
  const band=LEVELS.map(l=>[l,Object.values(G.quests).filter(e=>inside(e.l||0,l)).length]),top=Math.max(...band.map(b=>b[1]));
  const door=(to,n,t,x)=>`<a href="#/${to}">${glyph(n)}<b>${t}</b><span>${x}</span></a>`;
  return ['',`<div class="home"><section class="hero full"><img class="pennant l" src="img/pennant.webp" alt="" width="110" height="440"><img class="pennant r" src="img/pennant.webp" alt="" width="110" height="440"><div class="words"><h1>Where does it drop? Who takes the quest?</h1><p>Quests, items and dungeons in WoW Forever, from what players have recorded in the game.</p><div class="find"><input id="big" type="search" placeholder="Try “Shadowfang Keep” or “Linen Cloth”" aria-label="Search quests, items, creatures, dungeons and zones" autocomplete="off" spellcheck="false"><div class="hits" id="bighits" hidden></div></div></div><img class="ring" src="img/ring.webp" width="620" height="588" alt="Gildcrest crest, a gold G over an anvil, inside a riveted gold ring with a coin pouch and a treasure chest"></section>
- <div class="doors">${door('quests',13,'Quests',num(Object.keys(G.quests).length)+' recorded')}${door('items',7,'Items',num(Object.keys(G.items).length)+' recorded')}${door('dungeons',6,'Dungeons',d.length+' with raids')}${door('zones',14,'Zones',Object.keys(G.maps).length+' to explore')}</div>
+ <div class="doors">${door('quests',13,'Quests',num(Object.keys(G.quests).length)+' recorded')}${door('gear',7,'Gear finder','Drops for your level')}${door('items',8,'Items',num(Object.keys(G.items).length)+' recorded')}${door('dungeons',6,'Dungeons',d.length+' with raids')}${door('zones',14,'Zones',Object.keys(G.maps).length+' to explore')}</div>
  <h2>Dungeons and raids</h2><p class="soft">Every boss, and the loot players have recorded from it.</p>${tiles(d)}
  <h2>Quests for your level</h2><p class="soft">Pick your level range to see them all.</p><div class="levels">${band.map(([l,n])=>`<a href="#/quests/${l}">${num(n)} quests<i style="height:${Math.round(24+n/top*110)}px"></i><b>${l.replace('-',' to ')}</b></a>`).join('')}</div>
  ${FINDS.length?`<h2>Rare boss drops</h2><p class="soft">Real chances, from bodies players have looted.</p>${table(['Item','Boss','Where','Chance'],FINDS.slice(0,8).map(([i,n,c,k])=>()=>[item(i),npc(n),link('dungeon',bossOf[n][0],G.dungeons[bossOf[n][0]][0]),chance(c,k)]))}`:''}
@@ -179,6 +200,24 @@ const slots=[...new Set(Object.values(G.items).map(e=>e[4]).filter(Boolean))].so
 P.items=()=>browser('item','Items','Who drops it, how often, and who sells it.',
  k=>`<label class="wide">Name<input name="t" type="search" value="${esc(k.t)}"></label>${level('l',k.l)}<label>Slot<select name="s">${opt('','Any',k.s)}${slots.map(s=>opt(s,s,k.s)).join('')}</select></label><label>Quality<select name="q">${opt('','Any',k.q)}${QUALITY.map((q,i)=>opt(i,q,k.q)).join('')}</select></label>`,
  k=>({head:IHEAD,rows:Object.keys(G.items).filter(i=>{const e=G.items[i];return(!k.t||plain(e[0]).includes(plain(k.t).trim()))&&inside(e[3]||0,k.l)&&(!k.s||e[4]===k.s)&&(!k.q||e[1]==k.q)}).sort((a,b)=>!!droppedBy[b]-!!droppedBy[a]||G.items[b][1]-G.items[a][1]||G.items[b][2]-G.items[a][2]||G.items[a][0].localeCompare(G.items[b][0])).map(itemRow)}));
+// Wearable things with a recorded drop, each with its best source: enough looted bodies first, then the highest chance.
+const ARMOR=['Cloth','Leather','Mail','Plate'],SHARED=['Back','Neck','Finger','Trinket'];
+const GEAR=Object.keys(G.items).filter(i=>droppedBy[i]&&G.items[i][4]&&!['Bag','Shirt','Tabard'].includes(G.items[i][4])&&G.items[i][5]!=='Cosmetic');
+const best=(i,boss)=>droppedBy[i].filter(d=>!boss||bossOf[d[0]]).sort((a,b)=>(b[2]>=RATE)-(a[2]>=RATE)||b[1]/b[2]-a[1]/a[2])[0];
+const kinds=[...new Set(GEAR.map(i=>G.items[i][5]))].filter(t=>!ARMOR.includes(t)&&t!=='Miscellaneous').sort();
+const gearSlots=[...new Set(GEAR.map(i=>G.items[i][4]))].sort();
+const gearRow=(i,boss)=>()=>{
+ const e=G.items[i],[n,c,k]=best(i,boss),more=droppedBy[i].filter(d=>!boss||bossOf[d[0]]).length-1;
+ const place=bossOf[n]?link('dungeon',bossOf[n][0],G.dungeons[bossOf[n][0]][0]):G.npcs[n]?.[1][0]?link('zone',G.npcs[n][1][0][0],zone(G.npcs[n][1][0][0])):'<span class="soft">not recorded</span>';
+ return[item(i),{n:e[2]||''},{n:e[3]||''},esc([e[4],e[5]==='Miscellaneous'?'':e[5]].filter(Boolean).join(', ')),npc(n)+(more?` <span class="soft">and ${num(more)} more</span>`:''),place,chance(c,k)];
+};
+P.gear=()=>browser('piece','Gear finder','Gear that drops for your level, with its best recorded source. Quest rewards and crafted gear are not in here.',
+ k=>`<label>Your level<input name="l" type="number" min="1" max="60" inputmode="numeric" placeholder="Any" value="${esc(k.l)}"></label><label>Armor or weapon<select name="a">${opt('','Any',k.a)}<optgroup label="Armor">${ARMOR.map(t=>opt(t,t,k.a)).join('')}</optgroup><optgroup label="Weapons and off hand">${kinds.map(t=>opt(t,t,k.a)).join('')}</optgroup></select></label><label>Slot<select name="s">${opt('','Any',k.s)}${gearSlots.map(s=>opt(s,s,k.s)).join('')}</select></label><label>Quality<select name="q">${opt('','Any',k.q)}${opt(2,'Uncommon or better',k.q)}${opt(3,'Rare or better',k.q)}</select></label><label>Where<select name="w">${opt('','Anywhere',k.w)}${opt('d','Dungeon and raid bosses',k.w)}</select></label>`,
+ k=>{
+  const lv=+k.l||0,boss=k.w==='d';
+  return{head:['Item','>Item level','>Needs level','Type','Best source','Where','Chance'],rows:GEAR.filter(i=>{const e=G.items[i],n=e[3]||0;
+   return(!lv||n<=lv&&n>=lv-10)&&(!k.s||e[4]===k.s)&&(!k.q||e[1]>=k.q)&&(!k.a||e[5]===k.a&&!(ARMOR.includes(k.a)&&e[4]==='Back')||ARMOR.includes(k.a)&&SHARED.includes(e[4]))&&(!boss||best(i,true))}).sort((a,b)=>G.items[b][2]-G.items[a][2]||G.items[b][1]-G.items[a][1]||G.items[a][0].localeCompare(G.items[b][0])).map(i=>gearRow(i,boss))};
+ });
 P.dungeons=()=>{
  const all=Object.entries(G.dungeons).sort(byName);
  return['Dungeons',`<h1>Dungeons and raids</h1><p class="soft">Bosses in order, with the loot players have recorded from each one.</p><h2>Dungeons</h2>${tiles(all.filter(d=>!d[1][1]))}<h2>Raids</h2>${tiles(all.filter(d=>d[1][1]))}`];
@@ -214,7 +253,7 @@ P.quest=q=>{
  const wiki=!e.s&&e.rs||!e.e&&e.re;
  return[e.n,`<p class="crumb"><a href="#/quests">Quests</a>${e.z?' / '+link('zone',e.z,zone(e.z)):''}</p><h1>${esc(e.n)}</h1><ul class="facts">${e.l?`<li>Level <b>${e.l}</b></li>`:''}${e.m?`<li>From level <b>${e.m}</b></li>`:''}<li>Quest ID <b>${q}</b></li></ul>
  <div class="split"><div><h2>Starts with</h2><p>${places(e.s,e.rs)}</p>${e.o?`<h2>What to do</h2><ul class="steps">${e.o.map(step).join('')}</ul>`:''}<h2>Turn in to</h2><p>${places(e.e,e.re)}</p>
- ${e.p?`<h2>Before this quest</h2><p>${e.p.map(quest).join('<br>')}</p>`:''}${e.x?`<h2>Next quest</h2><p>${quest(e.x)}</p>`:''}
+ ${questLine(q)}
  ${wiki?'<p class="note">Players have not recorded every spot for this quest. Some come from Warcraft Wiki and may be slightly off.</p>':''}</div><aside>${map||'<p class="note">No spots recorded for this quest yet.</p>'}</aside></div>`];
 };
 P.item=i=>{
